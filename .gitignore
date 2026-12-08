@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.log
+*.core
+
+# Temporary L2 comparison output; the curated summary is tracked in OnlineTrainer.
+test_results_l2/
+
+# Local editor files
+.vscode/

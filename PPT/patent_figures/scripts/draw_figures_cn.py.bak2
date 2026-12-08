@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""
+FusionStor 专利图绘制脚本（中文标注版）
+输出：PNG 矢量图（600 DPI）
+"""
+import os
+import csv
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+from matplotlib.patches import FancyBboxPatch
+import numpy as np
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(SCRIPT_DIR, "../data")
+OUT_DIR = os.path.join(SCRIPT_DIR, "../output")
+FONT_PATH = os.path.join(SCRIPT_DIR, "../fonts/NotoSansCJKsc-Regular.otf")
+os.makedirs(OUT_DIR, exist_ok=True)
+
+# 加载中文字体
+from matplotlib import font_manager
+font_manager.fontManager.addfont(FONT_PATH)
+prop = font_manager.FontProperties(fname=FONT_PATH)
+plt.rcParams['font.family'] = prop.get_name()
+plt.rcParams['axes.unicode_minus'] = False
+
+
+def draw_fig2():
+    """图2：计算流与迁移流并行工作时序图
+    
+    设计要点：
+    - 计算流：连续算子执行，标明算子类型
+    - 事件：以三角符号插入到对应算子（Hook ID）位置
+    - 迁移流：在计算流下方展示各张量的 D2H/H2D 迁移开始条
+    - issued_time 解释为算子序号（Hook ID）
+    """
+    # 读取算子时间线
+    timeline = []
+    with open(os.path.join(DATA_DIR, "fig2_hook_timeline.csv"), "r") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            timeline.append({
+                "hook_id": int(row["hook_id"]),
+                "op_type": row["op_type"],
+                "start_us": float(row["start_us"]),
+                "end_us": float(row["end_us"]),
+                "duration_us": float(row["duration_us"]),
+            })
+
+    # 读取事件并按张量分组
+    events_by_tensor = {}
+    with open(os.path.join(DATA_DIR, "fig2_prefetch_events.csv"), "r") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            tid = int(row["tensor_id"])
+            events_by_tensor.setdefault(tid, []).append({
+                "issued_hook": int(row["issued_time"]),  # issued_time 实为 Hook ID
+                "event_type": row["event_type"],
+                "from_loc": row["from_loc"],
+                "to_loc": row["to_loc"],
+            })
+
+    # 只取前 20 个算子
+    max_hid = 20
+    timeline = [t for t in timeline if t["hook_id"] <= max_hid]
+    hook_map = {t["hook_id"]: t for t in timeline}
+
+    # 颜色定义
+    C_OP = "#4472C4"
+    C_D2H = "#C55A11"
+    C_H2D = "#5B9BD5"
+    C_EXT = "#E74C3C"
+    C_WAIT = "#7F8C8D"
+
+    LABEL_FS = 13
+    SUB_FS = 11
+    TITLE_FS = 16
+
+    fig, ax = plt.subplots(figsize=(16, 8))
+    ax.set_xlim(-1.8, 36)
+    ax.set_ylim(-1.2, 8.8)
+    ax.set_xlabel("时间 (ms)", fontsize=LABEL_FS)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    ax.spines['left'].set_visible(False)
+
+    y_compute = 7.3
+    bar_h = 0.7
+    row_gap = 1.05
+    y_migrate_start = 5.9
+
+    def us2ms(t):
+        return t / 1000.0
+
+    # ========== 1. 计算流（连续算子执行） ==========
+    ax.text(-1.6, y_compute, "计算流", ha='right', va='center',
+            fontsize=LABEL_FS, fontweight='bold', color='black')
+
+    for t in timeline:
+        if t["hook_id"] == 0:
+            continue
+        s = us2ms(t["start_us"])
+        e = us2ms(t["end_us"])
+        d = us2ms(t["duration_us"])
+        rect = FancyBboxPatch((s, y_compute - bar_h/2), d, bar_h,
+                              boxstyle="square,pad=0.01",
+                              facecolor=C_OP, edgecolor='none',
+                              linewidth=0, zorder=3)
+        ax.add_patch(rect)
+        # 算子边界细白线
+        if t["hook_id"] < max_hid:
+            ax.plot([e, e], [y_compute - bar_h/2, y_compute + bar_h/2],
+                    color='white', lw=1.0, zorder=4)
+        # 标注：按宽度选择标注方式
+        if d > 1.1 and t["op_type"]:
+            ax.text(s + d/2, y_compute, f"H{t['hook_id']}\n{t['op_type']}",
+                    ha='center', va='center', fontsize=SUB_FS - 1,
+                    color='white', fontweight='bold', zorder=4)
+        elif d > 0.4 and t["op_type"]:
+            short = t['op_type'].replace("BatchNorm2d", "BN").replace("MaxPool2d", "Pool")
+            ax.text(s + d/2, y_compute, f"H{t['hook_id']}\n{short}",
+                    ha='center', va='center', fontsize=SUB_FS - 2,
+                    color='white', fontweight='bold', zorder=4)
+
+    # ========== 2. 事件符号（三角）标注在对应算子位置 ==========
+    event_colors = {
+        "extract": C_EXT,
+        "d2h": C_D2H,
+        "wait_d2h": C_WAIT,
+        "h2d": C_H2D,
+        "wait_h2d": C_WAIT,
+    }
+    event_labels = {
+        "extract": "EXT",
+        "d2h": "D2H",
+        "wait_d2h": "W_D2H",
+        "h2d": "H2D",
+        "wait_h2d": "W_H2D",
+    }
+    event_marker = {
+        "extract": 'v',
+        "d2h": 'v',
+        "h2d": 'v',
+        "wait_d2h": '^',
+        "wait_h2d": '^',
+    }
+
+    # 收集所有事件
+    events_pos = []
+    for tid, evs in events_by_tensor.items():
+        for ev in evs:
+            hid = ev["issued_hook"]
+            if hid not in hook_map:
+                continue
+            hook = hook_map[hid]
+            x = us2ms(hook["start_us"] + hook["duration_us"] / 2)
+            events_pos.append({
+                "x": x,
+                "type": ev["event_type"],
+                "tid": tid,
+            })
+
+    events_pos.sort(key=lambda e: e["x"])
+    y_offsets = [0.55, 0.90, 1.25]
+    last_x = -10
+    off_idx = 0
+    for ev in events_pos:
+        if abs(ev["x"] - last_x) > 0.4:
+            off_idx = 0
+        else:
+            off_idx = (off_idx + 1) % len(y_offsets)
+        y_off = y_offsets[off_idx]
+        last_x = ev["x"]
+        color = event_colors.get(ev["type"], '#666')
+        marker = event_marker.get(ev["type"], 'v')
+        ax.plot(ev["x"], y_compute + bar_h/2 + y_off, marker=marker,
+                markersize=8, color=color, zorder=5)
+        ax.text(ev["x"], y_compute + bar_h/2 + y_off + 0.13,
+                event_labels.get(ev["type"], ev["type"]),
+                ha='center', va='bottom', fontsize=SUB_FS - 2,
+                color=color, fontweight='bold', zorder=5)
+
+    # ========== 3. 迁移流（每行一个张量的迁移开始） ==========
+    tensor_ids = sorted(events_by_tensor.keys())
+    visible_tensors = []
+    for tid in tensor_ids:
+        evs = events_by_tensor[tid]
+        d2h_ev = next((e for e in evs if e["event_type"] == "d2h"), None)
+        if d2h_ev and d2h_ev["issued_hook"] <= max_hid:
+            visible_tensors.append(tid)
+    if len(visible_tensors) < 6:
+        visible_tensors = tensor_ids[:6]
+
+    for idx, tid in enumerate(visible_tensors):
+        y = y_migrate_start - idx * row_gap
+        evs = sorted(events_by_tensor[tid], key=lambda x: x["issued_hook"])
+
+        ax.text(-1.6, y, f"张量{tid}", ha='right', va='center',
+                fontsize=LABEL_FS, fontweight='bold', color='black')
+
+        d2h_ev = next((e for e in evs if e["event_type"] == "d2h"), None)
+        h2d_ev = next((e for e in evs if e["event_type"] == "h2d"), None)
+        ext_ev = next((e for e in evs if e["event_type"] == "extract"), None)
+
+        # D2H 迁移开始条
+        if d2h_ev and d2h_ev["issued_hook"] in hook_map:
+            hook = hook_map[d2h_ev["issued_hook"]]
+            x_start = us2ms(hook["start_us"] + hook["duration_us"] / 2)
+            bar_len = 0.60
+            y_top = y_compute - bar_h/2
+            y_bot = y + bar_h/2
+            # 虚线连接计算流事件与迁移开始条
+            ax.plot([x_start, x_start], [y_top, y_bot + 0.05],
+                    color=C_D2H, lw=1.0, linestyle='--', alpha=0.6, zorder=2)
+            rect = FancyBboxPatch((x_start, y - bar_h/2 + 0.05), bar_len, bar_h - 0.10,
+                                  boxstyle="round,pad=0.01,rounding_size=0.05",
+                                  facecolor=C_D2H, edgecolor='none',
+                                  linewidth=0, zorder=3)
+            ax.add_patch(rect)
+            ax.text(x_start + bar_len/2, y, "D2H",
+                    ha='center', va='center', fontsize=SUB_FS - 2,
+                    color='white', fontweight='bold', zorder=5, rotation=0)
+
+        # H2D 预取开始条（仅当事件落在前20个算子内）
+        if h2d_ev and h2d_ev["issued_hook"] in hook_map:
+            hook = hook_map[h2d_ev["issued_hook"]]
+            x_start = us2ms(hook["start_us"] + hook["duration_us"] / 2)
+            bar_len = 0.45
+            rect = FancyBboxPatch((x_start, y - bar_h/2 + 0.05), bar_len, bar_h - 0.10,
+                                  boxstyle="round,pad=0.01,rounding_size=0.05",
+                                  facecolor=C_H2D, edgecolor='none',
+                                  linewidth=0, zorder=3)
+            ax.add_patch(rect)
+            ax.text(x_start + bar_len/2, y, "H2D",
+                    ha='center', va='center', fontsize=SUB_FS - 2,
+                    color='white', fontweight='bold', zorder=5, rotation=0)
+
+        # EXT 事件标记
+        if ext_ev and ext_ev["issued_hook"] in hook_map:
+            hook = hook_map[ext_ev["issued_hook"]]
+            x = us2ms(hook["start_us"] + hook["duration_us"] / 2)
+            ax.plot(x, y + bar_h/2 + 0.12, marker='v',
+                    markersize=6, color=C_EXT, zorder=6)
+            ax.text(x, y + bar_h/2 + 0.26, "EXT",
+                    ha='center', va='bottom', fontsize=SUB_FS - 2,
+                    color=C_EXT, fontweight='bold', zorder=6)
+
+    # ========== 4. 时间刻度 ==========
+    for t_ms in range(0, 31, 5):
+        ax.axvline(t_ms, color='#EEE', lw=0.8, linestyle='-', zorder=0)
+        ax.text(t_ms, -0.7, str(t_ms), ha='center', va='top',
+                fontsize=SUB_FS, color='#333')
+
+    # ========== 5. 图例 ==========
+    legend_items = [
+        mpatches.Patch(facecolor=C_OP, label='算子执行（计算流）'),
+        mpatches.Patch(facecolor=C_D2H, label='D2H 迁移开始'),
+        plt.Line2D([0], [0], marker='v', color='w', markerfacecolor=C_EXT,
+                   markersize=8, label='EXT 事件'),
+        plt.Line2D([0], [0], marker='^', color='w', markerfacecolor=C_WAIT,
+                   markersize=6, label='Wait 同步点'),
+    ]
+    ax.legend(handles=legend_items, loc='upper left',
+              fontsize=SUB_FS - 1, frameon=True, fancybox=True,
+              bbox_to_anchor=(0.01, 1.02))
+
+    ax.set_title("图2  计算流与迁移流并行工作时序图（前20个算子）",
+                 fontsize=TITLE_FS, fontweight='bold', pad=15)
+
+    plt.tight_layout()
+    out_path = os.path.join(OUT_DIR, "fig2_operator_gap_timeline_cn.png")
+    plt.savefig(out_path, dpi=600, bbox_inches='tight', facecolor='white')
+    plt.close()
+    print(f"[SAVED] {out_path}")
+
+
+def draw_fig3():
+    """图3：多分支早期迁移窗口示意图（Mixed_5b）"""
+    branches = []
+    with open(os.path.join(DATA_DIR, "fig3_mixed_5b_branches.csv"), "r") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            branches.append({
+                "branch_name": row["branch_name"],
+                "hook_id": int(row["hook_id"]),
+                "op_type": row["op_type"],
+                "rel_start_us": float(row["rel_start_us"]),
+                "rel_end_us": float(row["rel_end_us"]),
+                "duration_us": float(row["duration_us"]),
+            })
+
+    summary = {}
+    with open(os.path.join(DATA_DIR, "fig3_mixed_5b_summary.csv"), "r") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            summary[row["branch_name"]] = {
+                "num_ops": int(row["num_ops"]),
+                "total_duration_ms": float(row["total_duration_ms"]),
+                "early_window_ms": float(row["early_window_ms"]),
+            }
+
+    branch_names = ["Branch_0_1x1", "Branch_1_5x5", "Branch_2_3x3dbl", "Branch_3_pool"]
+    colors = ["#4472C4", "#ED7D31", "#70AD47", "#A5A5A5"]
+
+    fig, ax = plt.subplots(figsize=(13, 5))
+
+    module_start_ms = 0
+    module_end_ms = 8.6068
+
+    for idx, bname in enumerate(branch_names):
+        y = len(branch_names) - idx
+        bcolor = colors[idx]
+        ops = [b for b in branches if b["branch_name"] == bname]
+        total_dur = summary[bname]["total_duration_ms"]
+        window = summary[bname]["early_window_ms"]
+
+        # Branch 执行条
+        ax.barh(y, total_dur, left=module_start_ms, height=0.55,
+                color=bcolor, edgecolor="black", linewidth=0.8, alpha=0.9)
+
+        # 内部算子细分
+        for op in ops:
+            s = op["rel_start_us"] / 1000
+            d = op["duration_us"] / 1000
+            ax.barh(y, d, left=s, height=0.55,
+                    color=bcolor, edgecolor="white", linewidth=0.3, alpha=0.5)
+
+        # 左侧标签
+        label = bname.replace("Branch_", "").replace("_", "\n")
+        ax.text(module_start_ms - 0.15, y, label,
+                ha="right", va="center", fontsize=9, fontweight="bold")
+
+        # 总时长标注
+        ax.text(module_start_ms + total_dur/2, y, f"{total_dur:.2f}ms",
+                ha="center", va="center", fontsize=8, color="white", fontweight="bold")
+
+        # 早期迁移窗口阴影+双箭头标注
+        if window > 0:
+            start_win = module_start_ms + total_dur
+            ax.axvspan(start_win, module_end_ms, ymin=(y-0.28)/5, ymax=(y+0.28)/5,
+                       color="#E74C3C", alpha=0.12)
+            ax.annotate("", xy=(module_end_ms, y), xytext=(start_win, y),
+                        arrowprops=dict(arrowstyle="<->", color="#C0392B", lw=1.3))
+            ax.text((start_win + module_end_ms)/2, y + 0.32,
+                    f"{window:.2f}ms", ha="center", va="bottom",
+                    fontsize=8, color="#C0392B", fontweight="bold")
+
+    # 标题与轴
+    ax.set_xlim(-0.5, module_end_ms + 0.5)
+    ax.set_ylim(0.3, len(branch_names) + 0.7)
+    ax.set_xlabel("相对时间 (ms)", fontsize=12)
+    ax.set_ylabel("分支", fontsize=12)
+    ax.set_yticks([])
+    ax.set_title("图3  Mixed_5b 多分支早期迁移窗口示意图", fontsize=14)
+    ax.grid(axis="x", linestyle="--", alpha=0.3)
+
+    plt.tight_layout()
+    out_path = os.path.join(OUT_DIR, "fig3_multi_branch_early_window_cn.png")
+    plt.savefig(out_path, dpi=600, bbox_inches="tight")
+    plt.close()
+    print(f"[SAVED] {out_path}")
+
+
+if __name__ == "__main__":
+    draw_fig2()
+    draw_fig3()

@@ -1,0 +1,42 @@
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'Noto Sans CJK SC, Microsoft YaHei, SimHei, sans-serif', 'fontSize': '16px', 'primaryColor': '#fff', 'primaryTextColor': '#000', 'primaryBorderColor': '#000', 'lineColor': '#000', 'secondaryColor': '#fff', 'tertiaryColor': '#fff' }}}%%
+
+flowchart TB
+    classDef mainNode fill:#fff,stroke:#000,stroke-width:2px,color:#000,font-size:16px,font-weight:bold
+
+    subgraph L1["<b>深度学习框架层</b>"]
+        direction LR
+        M1["<b>离线预分析</b><br/><span style='font-size:14px'>C++分析器，输出prefetch.config</span>"]
+        M2["<b>事件列表生成</b><br/><span style='font-size:14px'>epg工具，带宽模拟</span>"]
+        M3["<b>运行时hook调度</b><br/><span style='font-size:14px'>PyTorch HookManager<br/>FX改写 / Probe / Hook触发</span>"]
+    end
+
+    subgraph L2["<b>宿主机用户态与C引擎层</b>"]
+        direction LR
+        subgraph SM["<b>异构存储管理层（SwapManager）</b>"]
+            direction LR
+            M4["<b>异步直写引擎</b><br/><span style='font-size:14px'>torch_npu Stream</span>"]
+            M5["<b>EventPool</b><br/><span style='font-size:14px'>事件复用</span>"]
+            M6["<b>异步拷贝接口</b><br/><span style='font-size:14px'>copy_ + CANN</span>"]
+        end
+    end
+
+    subgraph L3["<b>硬件层</b>"]
+        direction LR
+        M7["<b>NPU设备</b><br/><span style='font-size:14px'>昇腾910B，HBM 64GB</span>"]
+        M8["<b>CPU内存</b><br/><span style='font-size:14px'>pinned memory</span>"]
+    end
+
+    M1 -->|"<span style='font-size:14px'>预分析数据</span>"| M2
+    M2 -->|"<span style='font-size:14px'>迁移事件</span>"| M3
+    M3 <--> |"<span style='font-size:14px'>迁移指令</span>"| M6
+    M4 <--> |"<span style='font-size:14px'>Stream事件</span>"| M5
+    M5 <--> |"<span style='font-size:14px'>事件通知</span>"| M6
+    M4 --> |"<span style='font-size:14px'>PCIe 4.0 DMA</span>"| M7
+    M6 --> |"<span style='font-size:14px'>NPU↔CPU</span>"| M8
+    M7 <--> |"<span style='font-size:14px'>数据交换</span>"| M8
+
+    class M1,M2,M3,M4,M5,M6,M7,M8 mainNode
+    style L1 fill:none,stroke:#666,stroke-width:2px,stroke-dasharray:5 5
+    style L2 fill:none,stroke:#666,stroke-width:2px,stroke-dasharray:5 5
+    style L3 fill:none,stroke:#666,stroke-width:2px,stroke-dasharray:5 5
+    style SM fill:#f9f9f9,stroke:#000,stroke-width:2px

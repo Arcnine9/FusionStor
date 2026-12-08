@@ -1,0 +1,5 @@
+branch_name,num_ops,total_duration_us,total_duration_ms,module_end_us,early_window_us,early_window_ms
+Branch_0_1x1,3,1037.10,1.037,8606.80,7569.70,7.570
+Branch_1_5x5,6,3042.80,3.043,8606.80,5564.00,5.564
+Branch_2_3x3dbl,9,6218.30,6.218,8606.80,2388.50,2.389
+Branch_3_pool,4,8259.00,8.259,8606.80,347.80,0.348

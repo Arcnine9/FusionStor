@@ -1,0 +1,6 @@
+[submodule "OnlineTrainer"]
+	path = OnlineTrainer
+	url = git@github.com:Arcnine9/FusionStor-OnlineTrainer.git
+[submodule "OfflineReducer"]
+	path = OfflineReducer
+	url = git@github.com:Arcnine9/FusionStor-OfflineReducer.git
