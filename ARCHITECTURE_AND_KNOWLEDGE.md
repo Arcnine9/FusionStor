@@ -206,6 +206,7 @@ Forward: module 输出 tensor
 Backward: 该 tensor 被 backward 需要前
          → backward hook / pre_forward hook: 从 CPU/SSD 读回 (h2d/s2d)
          → 继续反向传播
+         → 末次消费后按离线 release 事件立即 resize_(0)，不再保留到 batch 结束
 ```
 
 核心约束：**必须在 tensor 被前向消费完之后、反向需要之前完成迁出/迁入**，否则破坏计算图。
