@@ -1,0 +1,97 @@
+{
+  "base": "/home/user8/FusionStor/test_results_large/InceptionV3_b512_h299_g58",
+  "warmup_batches": 3,
+  "results": {
+    "AscendHook": {
+      "offline": {
+        "baseline_peak_gb": 62.58470153808594,
+        "migrated_peak_gb": 57.61872482299805,
+        "target_gb": 57.419999999925494,
+        "estimated_stall_us": 0.0,
+        "wait_budget_us": 0.0
+      },
+      "online": {
+        "batches": 20,
+        "memory_fraction": 0.90625,
+        "steady_median_ms": 1181.657470703125,
+        "steady_mean_ms": 1188.0030086741729,
+        "peak_reserved_mb": 54790.0,
+        "peak_allocated_mb": 54377.01123046875,
+        "all_loss_finite": true,
+        "d2h_per_batch": 10.0,
+        "h2d_per_batch": 10.0,
+        "device_released_per_batch": 10.0
+      }
+    },
+    "UNLIMITED": {
+      "offline": {
+        "baseline_peak_gb": 62.58470153808594,
+        "migrated_peak_gb": 48.23112487792969,
+        "target_gb": 57.419999999925494,
+        "estimated_stall_us": 0.0,
+        "wait_budget_us": 0.0
+      },
+      "online": {
+        "batches": 20,
+        "memory_fraction": 0.90625,
+        "steady_median_ms": 1794.26025390625,
+        "steady_mean_ms": 1809.9905575022979,
+        "peak_reserved_mb": 46912.0,
+        "peak_allocated_mb": 46506.6806640625,
+        "all_loss_finite": true,
+        "d2h_per_batch": 43.0,
+        "h2d_per_batch": 43.0,
+        "device_released_per_batch": 42.0
+      }
+    },
+    "L2_g54": {
+      "offline": {
+        "baseline_peak_gb": 62.58470153808594,
+        "migrated_peak_gb": 56.37638854980469,
+        "target_gb": 53.45999999996275,
+        "estimated_stall_us": 234790.0,
+        "wait_budget_us": 236332.0
+      },
+      "online": {
+        "batches": 20,
+        "memory_fraction": 0.90625,
+        "steady_median_ms": 1284.08203125,
+        "steady_mean_ms": 1325.6356416590074,
+        "peak_reserved_mb": 48134.0,
+        "peak_allocated_mb": 47720.99560546875,
+        "all_loss_finite": true,
+        "d2h_per_batch": 15.0,
+        "h2d_per_batch": 15.0,
+        "device_released_per_batch": 15.0
+      }
+    },
+    "baseline20": {
+      "offline": {
+        "baseline_peak_gb": 62.58470153808594
+      },
+      "online": {
+        "batches": 20,
+        "memory_fraction": 0.90625,
+        "steady_median_ms": 1078.0948486328125,
+        "steady_mean_ms": 1085.594030043658,
+        "peak_reserved_mb": 53608.0,
+        "peak_allocated_mb": 53199.03271484375,
+        "all_loss_finite": true,
+        "d2h_per_batch": 0.0,
+        "h2d_per_batch": 0.0,
+        "device_released_per_batch": 0.0
+      }
+    }
+  },
+  "best_policy": "baseline20",
+  "best_by_speed": "baseline20",
+  "best_migration_by_speed": "AscendHook",
+  "best_by_memory": "UNLIMITED",
+  "best_tradeoff": "L2_g54",
+  "timing_calibration": {
+    "forward_scale": 1.017814427751575,
+    "backward_scale": 0.36545206206043823,
+    "note": "Whole-model sampling plus L0 online phase reference calibration"
+  },
+  "allocator_note": "VMM enabled for all reported runs. Stock allocator hit fragmentation OOM; VMM epoch-2 unmap defect avoided by using one epoch."
+}
