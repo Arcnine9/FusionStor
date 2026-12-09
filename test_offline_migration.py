@@ -440,6 +440,8 @@ def classify_prefetch_event(from_loc: str, to_loc: str, prev_state: Optional[str
         return "wait_d2s"
     if from_loc == "In_ssd" and to_loc == "In_gpu":
         return "s2d"
+    if from_loc == "In_gpu" and to_loc == "Not_present":
+        return "release"
     if from_loc == "In_gpu" and to_loc == "In_gpu":
         # 同位于 GPU 的 wait，需根据上一步判断是 wait_h2d 还是 wait_s2d
         if prev_state == "In_ssd":
