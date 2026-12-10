@@ -305,10 +305,10 @@ def parse_mem_estimate(path: Path) -> Dict[str, int]:
         "max_single_stall_us": 0.0,
         "stalled_tensors": 0,
     }
-    if not path.exists():
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (FileNotFoundError, OSError):
         return stats
-
-    lines = path.read_text(encoding="utf-8").splitlines()
 
     section = "preamble"
     baseline_values: List[int] = []

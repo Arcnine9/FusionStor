@@ -1,0 +1,18 @@
+\begin{tabular}{llrrrrl}
+\toprule
+Experiment & Policy & Offline peak (GB) & Stall (ms) & Median (ms) & Mean$\pm$std (ms) & Reserved (MiB) & Status \\
+\midrule
+policy_comparison & Baseline (no swap) & -- & -- & 1078.09 & 1085.59$\pm$18.82 & 53608.00 & OK \\
+policy_comparison & L0 AscendHook & 57.62 & 0.00 & 1181.66 & 1188.00$\pm$23.58 & 54790.00 & OK \\
+policy_comparison & L1 Unlimited & 48.23 & 0.00 & 1794.26 & 1809.99$\pm$71.17 & 46912.00 & OK \\
+policy_comparison & L2 (54GB, 20% wait) & 56.38 & 234.79 & 1284.08 & 1325.64$\pm$87.72 & 48134.00 & OK \\
+l2_target_sweep & L2 target=52GB, wait=20% & 56.53 & 233.77 & 1222.51 & 1252.65$\pm$62.24 & 54056.00 & OK \\
+l2_target_sweep & L2 target=54GB, wait=20% & 56.38 & 234.79 & 1284.08 & 1325.64$\pm$87.72 & 48134.00 & OK \\
+l2_target_sweep & L2 target=56GB, wait=20% & 55.93 & 161.65 & 1104.53 & 1158.82$\pm$128.73 & 55080.00 & OK \\
+l2_target_sweep & L2 target=58GB, wait=20% & 57.62 & 0.00 & -- & --$\pm$-- & -- & OOM \\
+wait_budget_sweep & L2 target=54GB, wait=0% & 57.56 & 0.00 & 1189.84 & 1192.72$\pm$100.50 & 50438.00 & OK \\
+wait_budget_sweep & L2 target=54GB, wait=5% & 57.08 & 57.13 & 1206.32 & 1213.89$\pm$27.66 & 51994.00 & OK \\
+wait_budget_sweep & L2 target=54GB, wait=20% & 56.38 & 234.79 & 1284.08 & 1325.64$\pm$87.72 & 48134.00 & OK \\
+wait_budget_sweep & L2 target=54GB, wait=50% & 54.07 & 586.74 & 1280.25 & 1318.28$\pm$68.51 & 54518.00 & OK \\
+\bottomrule
+\end{tabular}

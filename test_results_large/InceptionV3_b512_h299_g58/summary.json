@@ -85,13 +85,232 @@
   },
   "best_policy": "baseline20",
   "best_by_speed": "baseline20",
-  "best_migration_by_speed": "AscendHook",
+  "best_migration_by_speed": "L2_g56_ratio20",
   "best_by_memory": "UNLIMITED",
-  "best_tradeoff": "L2_g54",
+  "best_tradeoff": "L2_g54_ratio20",
   "timing_calibration": {
     "forward_scale": 1.017814427751575,
     "backward_scale": 0.36545206206043823,
     "note": "Whole-model sampling plus L0 online phase reference calibration"
   },
-  "allocator_note": "VMM enabled for all reported runs. Stock allocator hit fragmentation OOM; VMM epoch-2 unmap defect avoided by using one epoch."
+  "allocator_note": "VMM enabled for all reported runs. Stock allocator hit fragmentation OOM; VMM epoch-2 unmap defect avoided by using one epoch.",
+  "supplemental_experiments": {
+    "g52_ratio20": {
+      "online": {
+        "status": "OK",
+        "batches": 20,
+        "median_ms": 1222.512451171875,
+        "mean_ms": 1252.6524155560662,
+        "std_ms": 62.24388239584506,
+        "peak_reserved_mb": 54056.0,
+        "peak_allocated_mb": 53643.03271484375,
+        "d2h_per_batch": 13.0,
+        "step_times_ms": [
+          5389.509765625,
+          1415.621826171875,
+          1378.1072998046875,
+          1457.6976318359375,
+          1317.58935546875,
+          1309.3846435546875,
+          1280.382080078125,
+          1265.736328125,
+          1219.06982421875,
+          1219.5079345703125,
+          1221.106201171875,
+          1222.733642578125,
+          1222.512451171875,
+          1222.5443115234375,
+          1237.984130859375,
+          1220.170166015625,
+          1216.2071533203125,
+          1221.1390380859375,
+          1220.6636962890625,
+          1220.6624755859375
+        ]
+      },
+      "offline": {
+        "baseline_gb": 62.58470153808594,
+        "peak_gb": 56.53453063964844,
+        "target_gb": 51.47999999951571,
+        "stall_ms": 233.768,
+        "budget_ms": 236.332
+      }
+    },
+    "g56_ratio20": {
+      "online": {
+        "status": "OK",
+        "batches": 20,
+        "median_ms": 1104.533447265625,
+        "mean_ms": 1158.815221449908,
+        "std_ms": 128.72574125631346,
+        "peak_reserved_mb": 55080.0,
+        "peak_allocated_mb": 54667.03076171875,
+        "d2h_per_batch": 12.0,
+        "step_times_ms": [
+          5240.94384765625,
+          1145.802490234375,
+          1215.4952392578125,
+          1525.354248046875,
+          1179.4561767578125,
+          1112.4998779296875,
+          1103.0299072265625,
+          1464.0999755859375,
+          1103.7490234375,
+          1114.158447265625,
+          1106.2012939453125,
+          1104.0693359375,
+          1103.1353759765625,
+          1103.7918701171875,
+          1104.6580810546875,
+          1159.830322265625,
+          1103.7685546875,
+          1103.962890625,
+          1103.5599365234375,
+          1104.533447265625
+        ]
+      },
+      "offline": {
+        "baseline_gb": 62.58470153808594,
+        "peak_gb": 55.933,
+        "target_gb": 55.44,
+        "stall_ms": 161.649,
+        "budget_ms": 236.332
+      }
+    },
+    "g54_ratio00": {
+      "online": {
+        "status": "OK",
+        "batches": 20,
+        "median_ms": 1189.842041015625,
+        "mean_ms": 1192.7189438763787,
+        "std_ms": 100.49834638908156,
+        "peak_reserved_mb": 50438.0,
+        "peak_allocated_mb": 50025.02685546875,
+        "d2h_per_batch": 9.0,
+        "step_times_ms": [
+          5279.1064453125,
+          1270.40283203125,
+          3859.6435546875,
+          1307.9969482421875,
+          1198.7076416015625,
+          1189.842041015625,
+          1201.2738037109375,
+          1087.3441162109375,
+          1306.1534423828125,
+          1398.843505859375,
+          1123.3165283203125,
+          1112.522705078125,
+          1265.337890625,
+          1327.416259765625,
+          1089.6407470703125,
+          1087.9102783203125,
+          1252.0738525390625,
+          1105.6810302734375,
+          1133.7802734375,
+          1088.3809814453125
+        ]
+      },
+      "offline": {
+        "baseline_gb": 62.58470153808594,
+        "peak_gb": 57.56401062011719,
+        "target_gb": 53.45999999996275,
+        "stall_ms": 0.0,
+        "budget_ms": 0.0
+      }
+    },
+    "g54_ratio05": {
+      "online": {
+        "status": "OK",
+        "batches": 20,
+        "median_ms": 1206.32373046875,
+        "mean_ms": 1213.8919175091912,
+        "std_ms": 27.660526861102653,
+        "peak_reserved_mb": 51994.0,
+        "peak_allocated_mb": 51581.0107421875,
+        "d2h_per_batch": 12.0,
+        "step_times_ms": [
+          6049.60693359375,
+          1324.2781982421875,
+          1482.9913330078125,
+          1220.974853515625,
+          1205.9854736328125,
+          1320.3402099609375,
+          1206.14990234375,
+          1205.8985595703125,
+          1206.3592529296875,
+          1206.5755615234375,
+          1206.8309326171875,
+          1206.7137451171875,
+          1206.2781982421875,
+          1206.0372314453125,
+          1206.3121337890625,
+          1206.32373046875,
+          1206.281005859375,
+          1206.474609375,
+          1206.125,
+          1206.502197265625
+        ]
+      },
+      "offline": {
+        "baseline_gb": 62.58470153808594,
+        "peak_gb": 57.078,
+        "target_gb": 53.45999999996275,
+        "stall_ms": 57.1296,
+        "budget_ms": 59.0831
+      }
+    },
+    "g54_ratio50": {
+      "online": {
+        "status": "OK",
+        "batches": 20,
+        "median_ms": 1280.249755859375,
+        "mean_ms": 1318.2843089384191,
+        "std_ms": 68.51063941511865,
+        "peak_reserved_mb": 54518.0,
+        "peak_allocated_mb": 54105.03369140625,
+        "d2h_per_batch": 29.0,
+        "step_times_ms": [
+          5495.0166015625,
+          1394.34619140625,
+          1561.7764892578125,
+          1420.5439453125,
+          1501.486572265625,
+          1296.3973388671875,
+          1401.7667236328125,
+          1313.0050048828125,
+          1297.051025390625,
+          1293.8604736328125,
+          1276.74169921875,
+          1275.5966796875,
+          1276.22509765625,
+          1399.9844970703125,
+          1280.249755859375,
+          1276.0836181640625,
+          1275.46142578125,
+          1274.8585205078125,
+          1275.853515625,
+          1275.6673583984375
+        ]
+      },
+      "offline": {
+        "baseline_gb": 62.58470153808594,
+        "peak_gb": 54.074,
+        "target_gb": 53.45999999996275,
+        "stall_ms": 586.743,
+        "budget_ms": 590.831
+      }
+    }
+  },
+  "best_l2_by_speed": "L2_g56_ratio20",
+  "figures": {
+    "fig1_policy_comparison": "figures/fig1_policy_comparison.pdf",
+    "fig2_l2_target_tradeoff": "figures/fig2_l2_target_tradeoff.pdf",
+    "fig3_wait_budget_tradeoff": "figures/fig3_wait_budget_tradeoff.pdf",
+    "fig4_step_time_curves": "figures/fig4_step_time_curves.pdf"
+  },
+  "tables": {
+    "csv": "figures/experiment_results.csv",
+    "markdown": "figures/tables.md",
+    "latex": "figures/tables.tex"
+  }
 }
