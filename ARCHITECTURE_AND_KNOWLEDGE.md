@@ -232,3 +232,21 @@ Backward: 该 tensor 被 backward 需要前
 - `UNLIMITED` 策略追求最大显存压缩，`AscendHook` 策略保守
 - 不要在前向仍需要 tensor 时 `resize_(0)`
 - restore 必须写回原 tensor 对象，不能返回新 tensor（保持 grad_fn/version）
+
+---
+
+## 8. 统一语义入口（teraio-lifecycle）
+
+新增一条与模型专用 AST 并行的流程：
+
+```text
+OnlineTrainer 整模型采样
+  → <rank>/semantics.in + semantics.meta.json
+  → OfflineReducer semantics_input_file
+  → tensor_lifecycle.txt / prefetch.config / migration_plan.txt
+  → HookManager + InMigrationInfo 在线执行
+```
+
+`semantics.in` 显式记录 tensor 大小、实际使用 kernel、kernel 时间和 loss 边界；只有 flag=1 参与生命周期。全局向量支持跨迭代 looped interval，多 rank 文件保持独立。`migration_plan.txt` 为 launch 增加 `barrier_end_time`，运行时合并重复迁移、在消费者前等待，并在计划缺失时按需恢复。旧模型解析和旧事件格式均保留。
+
+详细协议见 `OfflineReducer/docs/SEMANTICS_AND_MIGRATION_PLAN.md`。
