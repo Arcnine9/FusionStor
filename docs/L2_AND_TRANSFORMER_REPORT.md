@@ -309,11 +309,13 @@ L2 target=44GB 的耗时低于 L0、L1 以及其他 L2 目标线，说明“候�
 
 异步 Reserved 与同步曲线不同：L0 和 L2 target=44GB 均为 40900MiB，仍低于基线；L1 为 43032MiB，高于基线 768MiB。原因是 VMM 空闲物理 chunk 保留以及异步恢复产生的分配重叠。因而异步模式适合优先降低迁移开销，全同步 L1 仍是最大显存压缩方案。完整异步报告见 `test_results_large/BertBase_b128_s512_g58_async/EXPERIMENT.md`。
 
+进一步采用“首次 H2D 前完成所有 D2H release + Reserved 超过 28GiB 才回收”的组合策略后，L2 target=44GB 的耗时为 1515.691ms、Reserved 为 38788MiB，仅比全同步同配置高 2102MiB，同时仍快 1.38×。这说明异步显存问题不是单纯迁移过慢，而是计算/迁移重叠和 VMM 缓存共同作用；D2H 屏障解决释放/恢复重叠，阈值回收抑制缓存累积。详见 `test_results_large/BertBase_b128_s512_g58_async_cache28/EXPERIMENT.md`。
+
 ---
 
 ## 6. 局限与后续工作
 
-1. **VMM 异步缓存**：需要减少空闲物理 chunk 的跨批次保留，同时避免每批次全量 `empty_cache` 抵消异步收益。
+1. **VMM 缓存精细化管理**：阈值回收已有效，但异步 L1 仍高于同步 L1。需要进一步减少空闲物理 chunk 的跨批次保留，避免回收开销随调用次数增长。
 2. **完整函数式依赖**：通过 FX、dispatcher 或算子级注册补充 SDPA、Add、view 等依赖，逐步扩大 FFN 之外的候选，而不是简单放开白名单。
 3. **采样拟合**：使用现有 `export_step_reference.py` 和 `timing_fit.py` 校准 Transformer 时间模型，减少离线等待和显存估计偏差。
 4. **更大规模收益验证**：当前基线可容纳 batch=128。后续应在无迁移无法容纳的 batch/序列长度上验证“能否训练”，并同时报告迁移开销。
