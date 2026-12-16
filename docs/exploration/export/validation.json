@@ -1,0 +1,65 @@
+{
+  "source": "docs/exploration/FusionStor_Research_Report.md",
+  "html": "docs/exploration/export/FusionStor_Research_Report.html",
+  "image_count": 11,
+  "all_images_embedded": true,
+  "sha256_verified": true,
+  "images": [
+    {
+      "path": "test_results_large/InceptionV3_b512_h299_g58/figures/fig1_policy_comparison.png",
+      "sha256": "152e237bdb36a25ddf834836a34c85b77f3f3d8a5c5be69077f05791fa6430b7",
+      "bytes": 149371
+    },
+    {
+      "path": "test_results_large/InceptionV3_b512_h299_g58/figures/fig2_l2_target_tradeoff.png",
+      "sha256": "12c06240796b10fb34a4fa42172173198a87879e7917bfaa9ea8b5574430d250",
+      "bytes": 106919
+    },
+    {
+      "path": "test_results_large/InceptionV3_b512_h299_g58/figures/fig3_wait_budget_tradeoff.png",
+      "sha256": "25ff464c7e57b0b2cccea025465529fe17e3c8e8ce3e0ca52a764bc2f62a22b1",
+      "bytes": 105697
+    },
+    {
+      "path": "test_results_large/BertBase_b128_s512_g58/figures/fig1_bert_policy_comparison.png",
+      "sha256": "8c3d8765dbeca7adeeadc94ee9e48aa47fada4573e03f6aa21b34c50bd5324ab",
+      "bytes": 146439
+    },
+    {
+      "path": "test_results_large/BertBase_b128_s512_g58/figures/fig2_bert_l2_target_tradeoff.png",
+      "sha256": "4d117108d6f6e6d559e61033874b8a20e7069ed80cd42a9dcbd53a4a6028cfbe",
+      "bytes": 100349
+    },
+    {
+      "path": "test_results_large/BertBase_b128_s512_g58_async/figures/fig1_bert_policy_comparison.png",
+      "sha256": "dbd4af7d839d3a74fb73707d31e6c046bd40267b6c1ea22a7fefc8af497c913b",
+      "bytes": 149865
+    },
+    {
+      "path": "test_results_large/BertBase_b128_s512_g58_async/figures/fig4_bert_sync_async_comparison.png",
+      "sha256": "21b4829c6e3bf3c1ce143c7eb94543b2f32a2970d47d35a2a722ba080190bafc",
+      "bytes": 107424
+    },
+    {
+      "path": "test_results_large/BertBase_b128_s512_g58_async/figures/fig2_bert_l2_target_tradeoff.png",
+      "sha256": "7f183aca517071b177b8be9cc9d350c7d92eb18cd620399fd05afcd0465419f7",
+      "bytes": 102222
+    },
+    {
+      "path": "docs/exploration/assets/summary/fig05_async_memory_optimization.png",
+      "sha256": "2c85dab02077305f9ceb1a084dc6dc1079831952f4a80d6cf2481da9c0fa4734",
+      "bytes": 139462
+    },
+    {
+      "path": "docs/exploration/assets/summary/fig06_l1_reserved_growth.png",
+      "sha256": "d88cdfe4cf0bd59a3e79204f5e9d48777650ae23de6caf463d9f6b31096b1b87",
+      "bytes": 157241
+    },
+    {
+      "path": "docs/exploration/assets/summary/fig07_bert_loss_consistency.png",
+      "sha256": "8756baae7e15bd64a615ed5df6436ea7144432bd3816f0fa02be896f1d2ddf43",
+      "bytes": 87792
+    }
+  ],
+  "feishu_import_tested": false
+}
