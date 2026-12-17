@@ -12,7 +12,8 @@
 | TeraIO 风格协议 | `semantics.in`、producer、barrier、InMigrationInfo | 已接入完整 BERT 离线/在线流程；尚无独立协议消融实验 | 继续，但不单独宣称协议性能收益 | 用同一模型比较 AST 与 semantics 的计划一致性 |
 | Transformer 全同步适配 | 通用采样、FFN 候选、安全释放 | 同步 L1 最低 26196MiB，显存降低 38.04% | 继续 | 先扩展函数式依赖，再扩大 attention 候选 |
 | Transformer 异步性能 | 异步 D2H/H2D、逐 tensor 同步 | 异步 L2 target=44GB 达 1288.062ms，比同配置同步快 1.63× | 继续 | 保持同一计划做 100 批次稳定性验证 |
-| 异步显存阈值优化 | Q/K/V 安全迁移、D2H 屏障、Reserved=28GiB 阈值回收 | L0 为 1213.432ms/38788MiB；L2 target=44GB 为 1553.403ms/38212MiB，仅比同步同配置高 1526MiB | 当前最优折中 | 记录 VMM 首个额外常驻 segment 的来源 |
+| 异步显存阈值优化 | Q/K/V 安全迁移、D2H 屏障、Reserved=28GiB 阈值回收 | L0 为 1213.432ms/38788MiB；L2 target=44GB 为 1553.403ms/38212MiB，仅比同步同配置高 1526MiB | 继续 | 记录 VMM 首个额外常驻 segment 的来源 |
+| L2 参数敏感性与硬件选参 | 3 个 target × 4 个等待预算、计划去重、实测带宽重建 | 标称网格最快 1164.031ms/37828MiB；实测带宽方案 1209.837ms/37444MiB；离线 peak/在线 Reserved 为负相关 | 采用“离线候选 + 在线锚点” | 在更多模型上验证候选迁移规则 |
 
 **总判断：** L2 已体现出候选选择和等待预算的价值；TeraIO 的协议设计提高了模型通用性；Transformer 上同时获得了最低同步显存和较快异步方案。无迁移仍是最快基线，迁移的目标是降低显存压力或使更大负载可运行，而不是无条件提速。
 
@@ -300,3 +301,38 @@ L0 的优化结果为 1213.432ms/38788MiB，是当前综合首选；L2 target=44
 - 新增汇总图：`docs/exploration/assets/summary/`
 - 绘图脚本：`tools/plot_fusionstor_report.py`
 - HTML 导出：`tools/export_fusionstor_report.py`
+
+
+---
+
+## 8. L2 target / 等待预算敏感性与硬件选参
+
+### 8.1 方向与证据
+
+为回答 L2 的 `GPU_memory_size_GB` 和 `extra_wait_budget_ratio` 如何共同影响在线效果，新增 3×4 参数网格。实验沿用 BERT-base、Q/K/V 安全计划、D2H drain、Reserved=28GiB 阈值回收、VMM 和 58GB 硬帽；每组完成 20 批次，前 3 批次预热，逐步 loss 最大误差为 2.39e-07。
+
+| 方案 | Median (ms) | Reserved (MiB) | 证据定位 |
+|---|---:|---:|---|
+| 标称 17.5GB/s，44GB/5% | **1164.031** | 37828 | 全网格最快、最优折中 |
+| 标称 17.5GB/s，44GB/20% | 1556.408 | 37636 | 标称网格最低 Reserved |
+| 实测带宽，44GB/0% | 1209.837 | **37444** | 全部运行最低 Reserved |
+| 实测带宽，28GB/50% | 2712.965 | 41668 | 离线显存候选反例 |
+
+![BERT L2 target/wait 参数敏感性](../../test_results_large/BertBase_b128_s512_g58_l2_sensitivity/figures/fig1_l2_sensitivity_heatmap.png)
+
+![BERT L2 在线 Pareto 视图](../../test_results_large/BertBase_b128_s512_g58_l2_sensitivity/figures/fig2_l2_pareto.png)
+
+### 8.2 结果反映的问题
+
+- target 不是在线 Reserved 硬帽：28GB 目标的 Reserved 高于 44GB 目标，低目标引入的迁移组合和 VMM 行为可能抵消生命周期字节收益。
+- 等待预算增大不保证显存下降。28/36GB 下耗时随预算明显增加；44GB 的 0/5% 生成同一零等待计划，因此其差异属于重复运行波动。
+- 相同计划的在线结果也不完全确定：28/0% 与 36/0% 的 Reserved 相差 1344MiB；44/0% 与 44/5% 的 median 相差约 41ms。参数比较必须保留计划哈希和重复范围。
+- 去重 Spearman 中，离线 stall/在线时间为 0.5427，离线 peak/在线 Reserved 为 -0.8438。离线 peak 不仅数值不准确，排序方向也可能与在线 Reserved 相反。
+
+### 8.3 当前选参决策
+
+实测 256MiB pinned 通路 D2H/H2D 带宽为 19.455/21.511GB/s。按较慢方向 19.454551GB/s 重建离线网格后，12 个计划全部改变，证明硬件参数是实质调度输入。不过，实测带宽的性能候选达到 1209.837ms/37444MiB，显存候选却达到 2712.965ms/41668MiB，说明仍不能纯离线保证在线最优。
+
+当前采用“**硬件实测 → 离线联合网格 → 计划去重 → 性能/显存/折中锚点 → 少量在线校准 → 20 批次验证**”流程。性能候选使用离线 stall，并以迁移量打破零等待并列；显存候选仍必须在线验证。VMM 批量运行默认进程间冷却 30 秒，首轮无冷却的瞬态 `PhyBlock` 失败及不完整数据均保留，不混入正式结果。
+
+完整表格和复现命令见 [L2 参数敏感性实验](../../test_results_large/BertBase_b128_s512_g58_l2_sensitivity/EXPERIMENT.md)，结构化结论见 `figures/summary.json` 和 `hardware_validation.json`。

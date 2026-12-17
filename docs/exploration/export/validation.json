@@ -1,7 +1,7 @@
 {
   "source": "docs/exploration/FusionStor_Research_Report.md",
   "html": "docs/exploration/export/FusionStor_Research_Report.html",
-  "image_count": 11,
+  "image_count": 13,
   "all_images_embedded": true,
   "sha256_verified": true,
   "images": [
@@ -59,6 +59,16 @@
       "path": "docs/exploration/assets/summary/fig07_bert_loss_consistency.png",
       "sha256": "2d4972a52a60674678a600a389a4886071223f3849ce22683499f7cb596f3ae2",
       "bytes": 87904
+    },
+    {
+      "path": "test_results_large/BertBase_b128_s512_g58_l2_sensitivity/figures/fig1_l2_sensitivity_heatmap.png",
+      "sha256": "02750650fc587a5a4ea767bf476f27858d141a3ebe23001433d58231ba1eb50d",
+      "bytes": 52192
+    },
+    {
+      "path": "test_results_large/BertBase_b128_s512_g58_l2_sensitivity/figures/fig2_l2_pareto.png",
+      "sha256": "11607560246f1ce0fabc4c9e7e287fa298def709bfd732a62fa1bd21e890e661",
+      "bytes": 36878
     }
   ],
   "feishu_import_tested": false

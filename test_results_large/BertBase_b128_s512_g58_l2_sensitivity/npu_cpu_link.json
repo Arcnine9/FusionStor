@@ -1,0 +1,16 @@
+{
+  "device": 2,
+  "size_mb": 256,
+  "iterations": 20,
+  "d2h": {
+    "median_ms": 13.79807996749878,
+    "std_ms": 0.18034931868344745,
+    "bandwidth_GBps": 19.454551403695056
+  },
+  "h2d": {
+    "median_ms": 12.479259967803955,
+    "std_ms": 0.24639268928117597,
+    "bandwidth_GBps": 21.510526801473315
+  },
+  "recommended_CPU_PCIe_bandwidth_GBps": 19.454551403695056
+}

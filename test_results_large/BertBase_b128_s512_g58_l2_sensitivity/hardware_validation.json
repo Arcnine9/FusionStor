@@ -1,0 +1,38 @@
+{
+  "nominal_grid_bandwidth_GBps": 17.5,
+  "measured_link": {
+    "size_mb": 256,
+    "iterations": 20,
+    "d2h_bandwidth_GBps": 19.454551403695056,
+    "d2h_median_ms": 13.79807996749878,
+    "h2d_bandwidth_GBps": 21.510526801473315,
+    "h2d_median_ms": 12.479259967803955,
+    "recommended_offline_bandwidth_GBps": 19.454551403695056
+  },
+  "offline_regeneration": {
+    "directory": "hardware_19p454",
+    "changed_plans": 12,
+    "total_plans": 12,
+    "performance_candidate": "T44_W00",
+    "memory_candidate": "T28_W50"
+  },
+  "online_validation": {
+    "T44_W00": {
+      "role": "performance candidate",
+      "batches": 20,
+      "median_ms": 1209.837158203125,
+      "peak_reserved_mb": 37444,
+      "peak_allocated_mb": 36637.3359375,
+      "loss_max_abs_error": 1.7881393432617188e-07
+    },
+    "T28_W50": {
+      "role": "memory candidate",
+      "batches": 20,
+      "median_ms": 2712.964599609375,
+      "peak_reserved_mb": 41668,
+      "peak_allocated_mb": 40861.837890625,
+      "loss_max_abs_error": 1.7881393432617188e-07
+    }
+  },
+  "conclusion": "Measured-bandwidth offline analysis produces a strong performance candidate, but its lowest-offline-peak candidate is not the lowest online Reserved. Online anchor calibration remains required."
+}
