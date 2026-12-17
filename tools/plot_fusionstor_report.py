@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs/exploration/assets/summary"
 SYNC = ROOT / "test_results_large/BertBase_b128_s512_g58"
 ASYNC = ROOT / "test_results_large/BertBase_b128_s512_g58_async"
-OPTIMIZED = ROOT / "test_results_large/BertBase_b128_s512_g58_async_cache28"
+ATTENTION = ROOT / "test_results_large/BertBase_b128_s512_g58_async_attention"
+OPTIMIZED = ROOT / "test_results_large/BertBase_b128_s512_g58_async_attention_cache28"
 INCEPTION = ROOT / "test_results_large/InceptionV3_b512_h299_g58"
 
 
@@ -63,13 +64,14 @@ def plot_memory_optimization():
     labels = ["L0 AscendHook", "L1 Unlimited", "L2 target=44GB"]
     variants = [
         ("Synchronous", SYNC, "#4C78A8"),
-        ("Asynchronous", ASYNC, "#F28E2B"),
-        ("Async + drain + cache28", OPTIMIZED, "#59A14F"),
+        ("Asynchronous (FFN only)", ASYNC, "#F28E2B"),
+        ("Asynchronous + Q/K/V", ATTENTION, "#B07AA1"),
+        ("Q/K/V + drain + cache28", OPTIMIZED, "#59A14F"),
     ]
     times = [[summary(base, tag)["median_ms"] for tag in tags] for _, base, _ in variants]
     memory = [[summary(base, tag)["peak_reserved_mb"] / 1024 for tag in tags] for _, base, _ in variants]
     x = np.arange(len(tags))
-    width = 0.25
+    width = 0.20
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.2))
     for ax, values, title, ylabel, fmt in [
         (axes[0], times, "(a) Median training step time", "Time (ms)", "{:.0f}"),
@@ -85,7 +87,7 @@ def plot_memory_optimization():
         ax.set_title(title)
         ax.set_ylabel(ylabel)
         ax.grid(axis="y", zorder=0)
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=3)
+        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
         ax.set_ylim(0, max(map(max, values)) * 1.20)
     fig.subplots_adjust(wspace=0.28)
     save(fig, "fig05_async_memory_optimization")
@@ -94,10 +96,11 @@ def plot_memory_optimization():
 def plot_reserved_growth():
     variants = [
         ("Synchronous", SYNC, "#4C78A8"),
-        ("Asynchronous (no drain/cache)", ASYNC, "#E15759"),
-        ("Async + drain + cache28", OPTIMIZED, "#59A14F"),
+        ("Asynchronous (FFN only)", ASYNC, "#E15759"),
+        ("Asynchronous + Q/K/V", ATTENTION, "#B07AA1"),
+        ("Q/K/V + drain + cache28", OPTIMIZED, "#59A14F"),
     ]
-    fig, ax = plt.subplots(figsize=(7.2, 3.6))
+    fig, ax = plt.subplots(figsize=(7.2, 4.0))
     for label, base, color in variants:
         values = [row["peak_reserved_mb"] / 1024 for row in rows(base, "UNLIMITED")]
         ax.plot(range(1, len(values)+1), values, label=label, color=color, linewidth=1.5)
@@ -107,7 +110,7 @@ def plot_reserved_growth():
     ax.set_xlabel("Training iteration")
     ax.set_ylabel("Peak Reserved (GiB)")
     ax.grid(True)
-    ax.legend(loc="lower right")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=2)
     save(fig, "fig06_l1_reserved_growth")
 
 
@@ -147,7 +150,7 @@ def main():
     plot_reserved_growth()
     plot_correctness()
     summary_data = {
-        "sources": [str(SYNC), str(ASYNC), str(OPTIMIZED), str(INCEPTION)],
+        "sources": [str(SYNC), str(ASYNC), str(ATTENTION), str(OPTIMIZED), str(INCEPTION)],
         "figures": sorted(path.name for path in OUT.glob("*.png")),
     }
     (OUT / "summary_sources.json").write_text(json.dumps(summary_data, indent=2) + "\n")

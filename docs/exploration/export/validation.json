@@ -47,18 +47,18 @@
     },
     {
       "path": "docs/exploration/assets/summary/fig05_async_memory_optimization.png",
-      "sha256": "2c85dab02077305f9ceb1a084dc6dc1079831952f4a80d6cf2481da9c0fa4734",
-      "bytes": 139462
+      "sha256": "46a18bb4a3e85896ed65c48e3b163689582d2da478eece389a2d2e93e600c684",
+      "bytes": 157831
     },
     {
       "path": "docs/exploration/assets/summary/fig06_l1_reserved_growth.png",
-      "sha256": "d88cdfe4cf0bd59a3e79204f5e9d48777650ae23de6caf463d9f6b31096b1b87",
-      "bytes": 157241
+      "sha256": "77cbf7fa2b4294b29f829f2713a4623557cb962c31c2a6234a32158f45c5d499",
+      "bytes": 170047
     },
     {
       "path": "docs/exploration/assets/summary/fig07_bert_loss_consistency.png",
-      "sha256": "8756baae7e15bd64a615ed5df6436ea7144432bd3816f0fa02be896f1d2ddf43",
-      "bytes": 87792
+      "sha256": "2d4972a52a60674678a600a389a4886071223f3849ce22683499f7cb596f3ae2",
+      "bytes": 87904
     }
   ],
   "feishu_import_tested": false

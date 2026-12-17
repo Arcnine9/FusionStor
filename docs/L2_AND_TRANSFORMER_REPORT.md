@@ -203,23 +203,24 @@ BERT 还包含模块 hook 无法完整排序的函数式路径：
 - attention 与 FFN 后存在残差 Add；
 - 部分 tensor 的消费者并不是下一个 leaf module。
 
-最终 BERT 迁移候选收敛到已验证安全的 FFN 输出：
+最终 BERT 迁移候选以已验证安全的 FFN 输出为基础：
 
 - `intermediate.dense`；
 - `intermediate.intermediate_act_fn`；
 - `output.dense`。
 
-这是保证正确性的必要限制，而不是模型不支持 Transformer 的标志；后续需要更完整的函数式计算图依赖才能扩大候选范围。
+在此基础上，Q/K/V 也可迁移，但必须由计划后处理显式调整时序：D2H 延后到 attention.output.dense 前向完成后，H2D barrier 位于该模块反向之前一个 hook。`attention.output.dense` 自身因残差 Add 仍不迁移。这样既扩大候选覆盖，又避免函数式 SDPA 读到空 storage。
 
 ### 3.4 运行时同步与数值修复
 
-适配过程中修复了三类问题：
+适配过程中修复了四类问题：
 
 1. **末次释放过早**：仅对计算流调用 `wait_event` 不会让 host 立即获得完成状态，直接 `resize_(0)` 可能释放仍在使用的 storage。现改为记录消费者事件，完成后再释放。
 2. **恢复等待过晚**：H2D/S2D 的等待从消费者的 backward post 前移到 backward-pre，确保反向计算读取前数据已恢复。
 3. **不安全候选**：通过 producer 和 FFN 白名单排除无法证明生命周期的 tensor，解决 FlashAttention/Add 的 `ViewShape overlap` 和非法地址问题。
+4. **视图重复编号**：Q/K/V reshape 后，弱引用列表将仍存活的视图归并到同一 storage，避免 tensor ID 被重复分配。
 
-最终正式实验使用 `sync_mode=True` 和 `sync_release=True`。BERT 异步迁移仍有时序敏感性，未将异步结果纳入图表。
+同步与异步实验必须分别验证。最终异步 Q/K/V 与全同步结果均与基线一致，不再排除异步结果。
 
 ### 3.5 基准与绘图工具
 
@@ -303,13 +304,21 @@ L2 target=44GB 的耗时低于 L0、L1 以及其他 L2 目标线，说明“候�
 
 最终所有策略及目标线均完成 20 批次，无 OOM、NaN 或设备非法地址。各迁移配置与基线的逐步 loss 最大绝对误差不超过 2.99e-07，说明当前候选过滤和同步边界能够维持训练语义。
 
-### 5.5 异步迁移结果
+### 5.5 异步迁移与 Q/K/V 显存优化
 
-在相同安全计划和 VMM 环境下，异步 L0、L1 的稳态耗时分别为 1583.199ms、1700.918ms，均比全同步快约 1.49×；异步 L2 target=44GB 为 1288.062ms，比同配置全同步快 1.63×，是全部迁移配置中的最优点。所有异步配置的逐步 loss 最大绝对误差不超过 2.39e-07。
+在 FFN 候选基础上，异步 L0、L1 的稳态耗时分别为 1583.199ms、1700.918ms，均比全同步快约 1.49×；异步 L2 target=44GB 为 1288.062ms，比同配置全同步快 1.63×。所有异步配置的逐步 loss 最大绝对误差不超过 2.39e-07。
 
-异步 Reserved 与同步曲线不同：L0 和 L2 target=44GB 均为 40900MiB，仍低于基线；L1 为 43032MiB，高于基线 768MiB。原因是 VMM 空闲物理 chunk 保留以及异步恢复产生的分配重叠。因而异步模式适合优先降低迁移开销，全同步 L1 仍是最大显存压缩方案。完整异步报告见 `test_results_large/BertBase_b128_s512_g58_async/EXPERIMENT.md`。
+异步 Reserved 与同步曲线不同：L0 和 L2 target=44GB 均为 40900MiB，仍低于基线；L1 为 43032MiB，高于基线 768MiB。原因是 VMM 空闲物理 chunk 保留以及异步恢复产生的分配重叠。因而异步模式适合优先降低迁移开销，全同步 L1 仍是最大显存压缩方案。
 
-进一步采用“首次 H2D 前完成所有 D2H release + Reserved 超过 28GiB 才回收”的组合策略后，L2 target=44GB 的耗时为 1515.691ms、Reserved 为 38788MiB，仅比全同步同配置高 2102MiB，同时仍快 1.38×。这说明异步显存问题不是单纯迁移过慢，而是计算/迁移重叠和 VMM 缓存共同作用；D2H 屏障解决释放/恢复重叠，阈值回收抑制缓存累积。详见 `test_results_large/BertBase_b128_s512_g58_async_cache28/EXPERIMENT.md`。
+进一步将 Q/K/V 纳入迁移，并采用“首次 H2D 前完成所有 D2H release + Reserved 超过 28GiB 才回收”的组合策略后，得到当前更优结果：
+
+| 策略 | Q/K/V + drain + cache28 耗时 | Q/K/V + drain + cache28 Reserved | 相对全同步 |
+|---|---:|---:|---|
+| L0 AscendHook | **1213.432ms** | 38788MiB | 快约 1.95× |
+| L1 UNLIMITED | 1649.935ms | 37444MiB | 快约 1.54× |
+| L2 target=44GB | 1553.403ms | 38212MiB | 快约 1.35× |
+
+Q/K/V 的安全时序是 D2H 延后到 attention.output.dense 前向完成后，H2D barrier 位于该模块反向之前一个 hook；attention.output.dense 自身仍不迁移。L0 是当前综合首选；L2 target=44GB 仅比全同步同配置高 1526MiB。完整分析见 `test_results_large/BertBase_b128_s512_g58_async_attention_cache28/EXPERIMENT.md`。
 
 ---
 

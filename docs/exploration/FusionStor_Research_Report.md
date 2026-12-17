@@ -12,7 +12,7 @@
 | TeraIO 风格协议 | `semantics.in`、producer、barrier、InMigrationInfo | 已接入完整 BERT 离线/在线流程；尚无独立协议消融实验 | 继续，但不单独宣称协议性能收益 | 用同一模型比较 AST 与 semantics 的计划一致性 |
 | Transformer 全同步适配 | 通用采样、FFN 候选、安全释放 | 同步 L1 最低 26196MiB，显存降低 38.04% | 继续 | 先扩展函数式依赖，再扩大 attention 候选 |
 | Transformer 异步性能 | 异步 D2H/H2D、逐 tensor 同步 | 异步 L2 target=44GB 达 1288.062ms，比同配置同步快 1.63× | 继续 | 保持同一计划做 100 批次稳定性验证 |
-| 异步显存阈值优化 | D2H 屏障、Reserved=28GiB 阈值回收 | 优化 L2 target=44GB 为 1515.691ms/38788MiB，仅比同步同配置高 2102MiB，同时快 1.38× | 当前最优折中 | 记录 VMM 首个额外常驻 segment 的来源 |
+| 异步显存阈值优化 | Q/K/V 安全迁移、D2H 屏障、Reserved=28GiB 阈值回收 | L0 为 1213.432ms/38788MiB；L2 target=44GB 为 1553.403ms/38212MiB，仅比同步同配置高 1526MiB | 当前最优折中 | 记录 VMM 首个额外常驻 segment 的来源 |
 
 **总判断：** L2 已体现出候选选择和等待预算的价值；TeraIO 的协议设计提高了模型通用性；Transformer 上同时获得了最低同步显存和较快异步方案。无迁移仍是最快基线，迁移的目标是降低显存压力或使更大负载可运行，而不是无条件提速。
 
@@ -213,13 +213,13 @@ budget_us = extra_wait_budget_ratio × 整次迭代计算时间_us
 
 三种模式的直接对比：
 
-| 策略 | 全同步耗时/Reserved | 未优化异步耗时/Reserved | 优化异步耗时/Reserved |
+| 策略 | 全同步耗时/Reserved | FFN 异步耗时/Reserved | Q/K/V + 屏障/cache28 耗时/Reserved |
 |---|---|---|---|
-| L0 AscendHook | 2364.183ms / 35736MiB | 1583.199ms / 40900MiB | 1626.575ms / 39172MiB |
-| L1 UNLIMITED | 2542.316ms / 26196MiB | 1700.918ms / 43032MiB | 1698.923ms / 40344MiB |
-| L2 target=44GB | 2095.410ms / 36686MiB | 1288.062ms / 40900MiB | **1515.691ms / 38788MiB** |
+| L0 AscendHook | 2364.183ms / 35736MiB | 1583.199ms / 40900MiB | **1213.432ms / 38788MiB** |
+| L1 UNLIMITED | 2542.316ms / 26196MiB | 1700.918ms / 43032MiB | **1649.935ms / 37444MiB** |
+| L2 target=44GB | 2095.410ms / 36686MiB | 1288.062ms / 40900MiB | **1553.403ms / 38212MiB** |
 
-最终采用“首次 H2D 前完成所有 D2H release + Reserved 超过 28GiB 才调用 `empty_cache`”。
+最终采用“Q/K/V 安全生命周期 + 首次 H2D 前完成所有 D2H release + Reserved 超过 28GiB 才调用 `empty_cache`”。Q/K/V 的 D2H 延后到 attention.output.dense 前向完成后，H2D barrier 位于该模块反向之前一个 hook；attention.output.dense 自身仍不迁移。
 
 ![L1 Reserved 逐批次增长](assets/summary/fig06_l1_reserved_growth.png)
 
@@ -235,11 +235,11 @@ budget_us = extra_wait_budget_ratio × 整次迭代计算时间_us
 4. VMM 物理 chunk 保留使 Reserved 继续增长；阈值回收能抑制增长，每批全量回收又会牺牲异步性能。
 5. stock allocator 也观察到类似问题，不能仅通过换 allocator 宣称解决。
 
-L2 target=44GB 的优化结果仅比全同步同配置高 2102MiB，同时仍快 1.38×，是当前最好的性能/显存折中。
+L0 的优化结果为 1213.432ms/38788MiB，是当前综合首选；L2 target=44GB 为 1553.403ms/38212MiB，仅比全同步同配置高 1526MiB，是另一良好折中。
 
 ### 5.5 当前决策
 
-**采用优化后的异步 L2 target=44GB 作为默认折中方案；全同步 L1 保留为最低显存方案。** 下一步最小工作是记录首个额外常驻 VMM segment 的分配来源，而不是继续盲扫参数。
+**综合首选优化后的异步 L0；L2 target=44GB 作为备选折中，全同步 L1 保留为最低显存方案。** 下一步最小工作是记录首个额外常驻 VMM segment 的分配来源，而不是继续盲扫参数。
 
 ---
 
@@ -265,7 +265,7 @@ L2 target=44GB 的优化结果仅比全同步同配置高 2102MiB，同时仍快
 
 - 大规模结果以单 epoch 为主，VMM 第二 epoch 的 `aclrtUnmapMem` 已知问题不在本轮修复范围；
 - 多 rank 当前只有 rank-local 语义和执行，不包含 ZeRO/FSDP；
-- Transformer 候选仍限于 FFN；
+- Transformer 候选目前覆盖 FFN 和 Q/K/V，attention.output.dense 与更广泛的函数式中间激活仍未覆盖；
 - 离线时间和显存模型与真实执行仍有差异；
 - 飞书导入未实际验证；本报告提供 Markdown 和单文件 HTML。
 
@@ -289,14 +289,14 @@ L2 target=44GB 的优化结果仅比全同步同配置高 2102MiB，同时仍快
 - [L2/Transformer 技术报告](../L2_AND_TRANSFORMER_REPORT.md)
 - [BERT 全同步实验](../../test_results_large/BertBase_b128_s512_g58/EXPERIMENT.md)
 - [BERT 异步实验](../../test_results_large/BertBase_b128_s512_g58_async/EXPERIMENT.md)
-- [BERT 异步显存优化实验](../../test_results_large/BertBase_b128_s512_g58_async_cache28/EXPERIMENT.md)
+- [BERT 异步显存优化实验](../../test_results_large/BertBase_b128_s512_g58_async_attention_cache28/EXPERIMENT.md)
 
 ### 原始数据与图片
 
 - Inception：`test_results_large/InceptionV3_b512_h299_g58/`
 - BERT 同步：`test_results_large/BertBase_b128_s512_g58/`
 - BERT 异步：`test_results_large/BertBase_b128_s512_g58_async/`
-- BERT 异步优化：`test_results_large/BertBase_b128_s512_g58_async_cache28/`
+- BERT 异步优化：`test_results_large/BertBase_b128_s512_g58_async_attention_cache28/`
 - 新增汇总图：`docs/exploration/assets/summary/`
 - 绘图脚本：`tools/plot_fusionstor_report.py`
 - HTML 导出：`tools/export_fusionstor_report.py`

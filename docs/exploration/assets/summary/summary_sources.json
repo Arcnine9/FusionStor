@@ -2,7 +2,8 @@
   "sources": [
     "/home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58",
     "/home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58_async",
-    "/home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58_async_cache28",
+    "/home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58_async_attention",
+    "/home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58_async_attention_cache28",
     "/home/user8/FusionStor/test_results_large/InceptionV3_b512_h299_g58"
   ],
   "figures": [
